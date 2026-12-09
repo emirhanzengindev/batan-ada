@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Batan Ada</title>
+<meta name="claude:search" content="Batan Ada is a vertical survival party game for TikTok LIVE streams. Every viewer who comments drops onto a shrinking tropical island as a small named character; likes make them jump over falling rocks and gifts give them a shield bubble. Every few hundred likes the streamer hurls a giant rock onto the crowd. The last one standing wins and joins the champions board. A test panel simulates viewers, likes and gifts so the game can be tried without a live stream.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: loud, sunny, party-game; short Turkish lines a streamer can read aloud
+   IDEA: a beach arcade cabinet; the island is the screen, the panel is the coin-op deck
+   PICTURE: the 9:16 game itself, a shrinking island in a turquoise sea
+   COLOUR and TYPE: sea teal dominant, warm sand support, coral accent; Baloo 2 throughout
+   LAYOUT: game first and tall, test deck beneath; overlay mode shows only the game */
+:root{color-scheme:light dark;--bg:light-dark(#fbf0dc,#0c2730);--ink:light-dark(#1d2a2e,#f4ead6);--sea:#13879c;--sand:#f1d29a;--coral:#ff5a4e;--panel:light-dark(#fff8ea,#123844);--line:light-dark(#e6d3ad,#1f5463)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Baloo 2",system-ui,sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:1100px;margin:0 auto;padding:clamp(16px,3vw,32px) max(4vw,14px);display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(18px,3vw,36px);align-items:start}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 6px;font-weight:800}
+.stage{position:relative;height:min(84vh,980px);aspect-ratio:9/16;border-radius:26px;overflow:hidden;background:var(--sea);box-shadow:0 0 0 8px var(--sand),0 0 0 11px #c99d55,0 24px 50px rgb(0 0 0/.28)}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.deck{display:grid;gap:14px}
+.deck p{margin:0;max-width:60ch}
+.small{font-size:14px;opacity:.75}
+.grp{background:var(--panel);border:2px solid var(--line);border-radius:18px;padding:14px}
+.grp h2{font-size:18px;margin:0 0 8px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+button{font:700 16px "Baloo 2",system-ui,sans-serif;min-height:44px;padding:6px 16px;border-radius:14px;border:0;background:var(--sea);color:#fff;cursor:pointer;box-shadow:0 3px 0 #0b5e6d}
+button:active{transform:translateY(2px);box-shadow:0 1px 0 #0b5e6d}
+button:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+button.gift{background:var(--coral);box-shadow:0 3px 0 #b8362d}
+button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--line)}
+button[aria-pressed=true]{background:#2a9d4b;box-shadow:0 3px 0 #1b6b32}
+.rules{margin:0;padding-left:20px}.rules li{margin:2px 0}
+#status{font-weight:700}
+@media(max-width:820px){.wrap{grid-template-columns:minmax(0,1fr)}.stage{height:auto;width:100%;max-width:440px;margin:0 auto}}
+body.overlay{background:transparent}
+body.overlay .wrap{display:block;padding:0;max-width:none}
+body.overlay .deck,body.overlay .intro{display:none}
+body.overlay .stage{height:100vh;margin:0 auto;border-radius:0;box-shadow:none}
+</style>
+<div class="wrap">
+  <div class="stage"><canvas id="cv" aria-label="Batan Ada oyun alanı"></canvas></div>
+  <div class="deck">
+    <div class="intro">
+      <h1>Batan Ada</h1>
+      <p>Yorum yazan herkes adaya düşer. Ada her saniye küçülür, gökten kayalar yağar. Son ayakta kalan turu kazanır ve şampiyonlar listesine girer.</p>
+    </div>
+    <div class="grp">
+      <h2>Kurallar</h2>
+      <ul class="rules">
+        <li><b>Yorum yaz:</b> sıradaki tura katıl</li>
+        <li><b>Beğen:</b> karakterin zıplar ve düşen kayadan kaçabilir</li>
+        <li><b>Hediye:</b> kalkan (1 darbe). 30+ elmaslık hediye: çift kalkan</li>
+        <li><b>Beğeniler birikir:</b> her 300 beğenide yayıncı adaya DEV KAYA fırlatır (yayıncı klavyeden <b>B</b> tuşuyla da atabilir)</li>
+        <li>Adadan suya düşen ya da kaya altında kalan elenir</li>
+      </ul>
+    </div>
+    <div class="grp">
+      <h2>Test modu</h2>
+      <p class="small">Yayına bağlanmadan denemek için sahte izleyiciler.</p>
+      <div class="btns" style="margin-top:8px">
+        <button id="b1">+1 izleyici</button>
+        <button id="b10">+10 izleyici</button>
+        <button id="bl">Beğeni yağmuru</button>
+        <button id="bg" class="gift">Küçük hediye</button>
+        <button id="bG" class="gift">Büyük hediye</button>
+        <button id="bauto" aria-pressed="false">Otomatik simülasyon</button>
+        <button id="bB" class="gift">Dev kaya (yayıncı)</button>
+        <button id="bstart" class="ghost">Turu hemen başlat</button>
+        <button id="breset" class="ghost">Şampiyonları sıfırla</button>
+      </div>
+    </div>
+    <div class="grp">
+      <h2>Canlı yayın bağlantısı</h2>
+      <p id="status">Test modu: canlı yayına bağlı değil.</p>
+      <p class="small">Gerçek yayın için oyunu yanındaki sunucuyla bilgisayarında çalıştır, sonra TikTok LIVE Studio'ya tarayıcı kaynağı olarak <code>http://localhost:3000/?live&amp;overlay</code> adresini ekle.</p>
+    </div>
+  </div>
+</div>
+<script>
+{
+const W=720,H=1280,CX=360,CY=720,RMAX=330,RMIN=38,SHRINK=80,LOBBY=15,ENDT=7,MAXP=300,LIKE_GOAL=300;
+const cv=document.getElementById('cv'),g=cv.getContext('2d');
+const qs=new URLSearchParams(location.search);
+if(qs.has('overlay'))document.body.classList.add('overlay');
+let scale=1;
+const fit=()=>{const r=cv.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d);scale=cv.width/W};
+const ro=new ResizeObserver(fit);ro.observe(cv);
+
+const HUES=['#ff5a4e','#ffb627','#7c5cff','#2ec4b6','#ff7eb6','#3a86ff','#8ac926','#ff9f1c','#e63946','#06d6a0','#f15bb5','#00bbf9'];
+const hash=s=>{let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))|0;return Math.abs(h)};
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+let wins={};try{wins=JSON.parse(localStorage.getItem('batanAda.wins')||'{}')}catch(e){}
+const saveWins=()=>{try{localStorage.setItem('batanAda.wins',JSON.stringify(wins))}catch(e){}};
+
+const S={phase:'lobby',t:0,lobbyT:LOBBY,R:RMAX,players:new Map(),queue:new Map(),haz:[],fx:[],feed:[],lastWinner:null,spawnT:1.5,endT:0,wave:0,likes:0,host:'Yayıncı'};
+
+function feed(text,col){S.feed.unshift({text,col:col||'#fff',t:0});S.feed.length=Math.min(S.feed.length,5)}
+
+function mkPlayer(id,name){
+  const a=Math.random()*Math.PI*2,d=Math.sqrt(Math.random())*S.R*0.7;
+  return{id,name:(name||id).slice(0,13),col:HUES[hash(id)%HUES.length],x:CX+Math.cos(a)*d,y:CY+Math.sin(a)*d,tx:CX,ty:CY,retarget:0,z:120+rnd(0,80),vz:0,shield:0,alive:true,dead:0,skill:rnd(.35,.78),spd:rnd(62,80),blink:rnd(1,4),drop:true};
+}
+function join(id,name,shield){
+  if(S.players.has(id)||S.queue.has(id))return S.players.get(id)||null;
+  if(S.players.size+S.queue.size>=MAXP)return null;
+  if(S.phase==='lobby'){const p=mkPlayer(id,name);p.shield=shield||0;S.players.set(id,p);feed(p.name+' adaya düştü',p.col);return p}
+  S.queue.set(id,{name,shield:shield||0});feed((name||id)+' sıradaki tura yazıldı','#ffe08a');return null;
+}
+
+/* ---- events: same shape from test buttons and the live server ---- */
+function onEvent(e){
+  const id=String(e.id||e.name||'anon'),name=e.name||id;
+  if(e.type==='comment'){join(id,name)}
+  else if(e.type==='like'){const p=S.players.get(id);if(p&&p.alive)jump(p);if(S.phase==='play'){S.likes+=Math.max(1,Number(e.count)||1);if(S.likes>=LIKE_GOAL){S.likes-=LIKE_GOAL;bigRock()}}}
+  else if(e.type==='host'){S.host=String(e.name||'Yayıncı').slice(0,16)}
+  else if(e.type==='gift'){
+    const n=(Number(e.diamonds)||1)>=30?2:1;
+    let p=S.players.get(id);
+    if(!p&&S.phase==='lobby')p=join(id,name);
+    if(p&&p.alive){p.shield=Math.min(2,Math.max(p.shield,n));feed(p.name+(n>1?' çift kalkan aldı!':' kalkan aldı'),'#9be7ff');burst(p.x,p.y-20,'#9be7ff',14)}
+    else if(S.queue.has(id)){const q=S.queue.get(id);q.shield=Math.max(q.shield,n)}
+    else join(id,name,n);
+  }
+  else if(e.type==='follow'){feed(name+' takip etti, hoş geldin!','#ffd166')}
+}
+window.batanAda={event:onEvent};
+
+function jump(p){if(p.z<=0.5&&!p.drop){p.vz=300;p.z=0.6}}
+
+function startRound(){
+  S.phase='play';S.t=0;S.haz=[];S.likes=0;S.spawnT=1.2;S.wave=0;
+  for(const p of S.players.values())p.retarget=0;
+  feed('Tur başladı! Kayalara dikkat','#ff8f86');
+}
+function endRound(winner){
+  S.phase='end';S.endT=ENDT;
+  if(winner){wins[winner.id]={name:winner.name,n:((wins[winner.id]||{}).n||0)+1,col:winner.col};saveWins();S.lastWinner=winner;feed(winner.name+' turu kazandı!','#ffd166');for(let i=0;i<5;i++)setTimeout(()=>burst(rnd(120,600),rnd(260,700),HUES[i*2%12],30),i*250)}
+}
+function toLobby(){
+  S.phase='lobby';S.R=RMAX;S.lobbyT=LOBBY;S.haz=[];
+  const keep=[...S.players.values()].filter(p=>p.alive);
+  S.players.clear();
+  for(const p of keep){const n=mkPlayer(p.id,p.name);S.players.set(p.id,n)}
+  for(const[id,q]of S.queue){const p=mkPlayer(id,q.name);p.shield=q.shield;S.players.set(id,p)}
+  S.queue.clear();
+}
+
+function kill(p,how){
+  if(!p.alive)return;
+  if(how==='rock'&&p.shield>0){p.shield--;burst(p.x,p.y-p.z-14,'#bff0ff',16);return}
+  p.alive=false;p.dead=0.0001;p.how=how;
+  burst(p.x,p.y,how==='water'?'#d6f6ff':'#c9b08a',how==='water'?18:12);
+  feed(p.name+(how==='water'?' suya düştü':' kaya altında kaldı'),'#ffb3ad');
+}
+function burst(x,y,col,n){for(let i=0;i<n;i++){const a=rnd(0,6.28),s=rnd(60,260);S.fx.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-80,life:rnd(.5,1),t:0,col,r:rnd(3,7)})}}
+
+function bigRock(){
+  if(S.phase!=='play')return;
+  const alive=[...S.players.values()].filter(p=>p.alive);
+  let x=CX,y=CY;if(alive.length){x=alive.reduce((a,p)=>a+p.x,0)/alive.length;y=alive.reduce((a,p)=>a+p.y,0)/alive.length}
+  spawnHazard({x:x+rnd(-20,20),y:y+rnd(-20,20),r:clamp(S.R*.55,70,150),warn:2.4,big:true});
+  feed(S.host+' DEV KAYA fırlattı!','#ffd166');
+}
+function spawnHazard(o){
+  const alive=[...S.players.values()].filter(p=>p.alive);
+  let x,y;
+  if(o){x=o.x;y=o.y}
+  else if(alive.length&&Math.random()<.6){const p=alive[Math.random()*alive.length|0];x=p.x+rnd(-30,30);y=p.y+rnd(-30,30)}
+  else{const a=rnd(0,6.28),d=Math.sqrt(Math.random())*S.R;x=CX+Math.cos(a)*d;y=CY+Math.sin(a)*d}
+  const h=o?{x,y,r:o.r,t:0,warn:o.warn,big:true}:{x,y,r:rnd(42,72)*(S.R<120?.85:1),t:0,warn:Math.max(1.05,1.6-S.t/120)};
+  S.haz.push(h);
+  for(const p of alive){const dx=p.x-x,dy=p.y-y,d=Math.hypot(dx,dy);if(d<h.r+16&&Math.random()<p.skill){const k=(h.r+34)/(d||1);p.tx=x+dx*k+rnd(-8,8);p.ty=y+dy*k+rnd(-8,8);p.retarget=1.4}}
+}
+
+function update(dt){
+  S.t+=dt;
+  if(S.phase==='lobby'){
+    if(S.players.size>=2){S.lobbyT-=dt;if(S.lobbyT<=0)startRound()}else S.lobbyT=LOBBY;
+  }else if(S.phase==='play'){
+    S.R=Math.max(RMIN,RMAX-(RMAX-RMIN)*Math.min(1,S.t/SHRINK));
+    S.spawnT-=dt;
+    if(S.spawnT<=0){const n=1+(S.t>40?1:0)+(S.t>SHRINK?1:0);for(let i=0;i<n;i++)spawnHazard();S.spawnT=Math.max(.55,1.5-S.t/70)}
+  }else if(S.phase==='end'){S.endT-=dt;if(S.endT<=0)toLobby()}
+
+  for(const h of S.haz){h.t+=dt;
+    if(!h.hit&&h.t>=h.warn){h.hit=true;S.fx.push({ring:1,x:h.x,y:h.y,r:h.r,t:0,life:.45});burst(h.x,h.y,'#8d7b62',8);
+      for(const p of S.players.values())if(p.alive&&p.z<14&&Math.hypot(p.x-h.x,p.y-h.y)<h.r+6)kill(p,'rock')}
+  }
+  S.haz=S.haz.filter(h=>h.t<h.warn+.35);
+
+  const arr=[...S.players.values()];
+  for(const p of arr){
+    if(!p.alive){p.dead+=dt;continue}
+    if(p.drop){p.z-=420*dt;if(p.z<=0){p.z=0;p.drop=false;burst(p.x,p.y,'#e6c07c',6)}}
+    else if(p.z>0||p.vz>0){p.vz-=1000*dt;p.z+=p.vz*dt;if(p.z<=0){p.z=0;p.vz=0}}
+    p.retarget-=dt;
+    const dc=Math.hypot(p.x-CX,p.y-CY);
+    if(p.retarget<=0||dc>S.R*.88){const a=rnd(0,6.28),d=Math.sqrt(Math.random())*S.R*.72;p.tx=CX+Math.cos(a)*d;p.ty=CY+Math.sin(a)*d;p.retarget=rnd(1.5,3.5)}
+    const dx=p.tx-p.x,dy=p.ty-p.y,d=Math.hypot(dx,dy);
+    if(d>3&&!p.drop){const s=Math.min(d,p.spd*dt);p.x+=dx/d*s;p.y+=dy/d*s;p.walk=(p.walk||0)+dt*10}
+    p.blink-=dt;if(p.blink<0)p.blink=rnd(2,5);
+    if(S.phase==='play'&&!p.drop&&p.z<=0&&Math.hypot(p.x-CX,p.y-CY)>S.R+6)kill(p,'water');
+  }
+  for(let i=0;i<arr.length;i++){const a=arr[i];if(!a.alive)continue;for(let j=i+1;j<arr.length;j++){const b=arr[j];if(!b.alive)continue;const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);if(d>0&&d<26){const k=(26-d)/2/d;a.x-=dx*k;a.y-=dy*k;b.x+=dx*k;b.y+=dy*k}}}
+  for(const p of arr)if(!p.alive&&p.dead>.8)S.players.delete(p.id);
+
+  if(S.phase==='play'){
+    const alive=arr.filter(p=>p.alive);
+    if(alive.length===1)endRound(alive[0]);
+    else if(alive.length===0){const last=arr.filter(p=>!p.alive).sort((a,b)=>a.dead-b.dead)[0];endRound(last||null)}
+  }
+  for(const f of S.fx){f.t+=dt;if(!f.ring){f.x+=f.vx*dt;f.y+=f.vy*dt;f.vy+=500*dt}}
+  S.fx=S.fx.filter(f=>f.t<f.life);
+  for(const f of S.feed)f.t+=dt;
+  S.feed=S.feed.filter(f=>f.t<7);
+}
+
+/* ---- drawing ---- */
+function pill(x,y,w,h,r){g.beginPath();g.roundRect(x,y,w,h,r)}
+function text(s,x,y,size,col,align,weight){g.font=(weight||700)+' '+size+'px "Baloo 2",system-ui,sans-serif';g.textAlign=align||'center';g.fillStyle=col;g.fillText(s,x,y)}
+function outlined(s,x,y,size,col,align){g.font='800 '+size+'px "Baloo 2",system-ui,sans-serif';g.textAlign=align||'center';g.lineJoin='round';g.lineWidth=size/5;g.strokeStyle='rgba(7,40,50,.85)';g.strokeText(s,x,y);g.fillStyle=col;g.fillText(s,x,y)}
+
+function drawSea(){
+  const gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,'#0e6f86');gr.addColorStop(.5,'#16a0b5');gr.addColorStop(1,'#0b5d73');
+  g.fillStyle=gr;g.fillRect(0,0,W,H);
+  g.strokeStyle='rgba(255,255,255,.13)';g.lineWidth=3;
+  for(let i=0;i<14;i++){const y=(i*97+S.t*14)%H,o=(i*53)%120;g.beginPath();for(let x=-20;x<W+40;x+=40){g.moveTo(x+o,y);g.quadraticCurveTo(x+o+10,y-6,x+o+20,y)}g.stroke()}
+}
+function drawIsland(){
+  const R=S.R;
+  g.fillStyle='rgba(255,255,255,.35)';g.beginPath();g.ellipse(CX,CY+8,R+22+Math.sin(S.t*2)*3,(R+22)*.9+Math.sin(S.t*2)*3,0,0,6.29);g.fill();
+  g.fillStyle='#c99d55';g.beginPath();g.ellipse(CX,CY+10,R+8,(R+8)*.9,0,0,6.29);g.fill();
+  g.fillStyle='#f1d29a';g.beginPath();g.ellipse(CX,CY,R+8,(R+8)*.9,0,0,6.29);g.fill();
+  if(R>50){const gg=g.createRadialGradient(CX-R*.3,CY-R*.3,10,CX,CY,R);gg.addColorStop(0,'#9be07a');gg.addColorStop(1,'#5fae4f');g.fillStyle=gg;g.beginPath();g.ellipse(CX,CY,R-22,(R-22)*.9,0,0,6.29);g.fill()}
+  if(S.phase==='play'&&S.R>RMIN){g.setLineDash([10,10]);g.strokeStyle='rgba(255,90,78,.55)';g.lineWidth=3;g.beginPath();g.ellipse(CX,CY,R,R*.9,0,0,6.29);g.stroke();g.setLineDash([])}
+}
+const sy=y=>CY+(y-CY)*.9;
+function drawHazard(h){
+  const k=h.t/h.warn,y=sy(h.y),pulse=.25+.2*Math.sin(h.t*18);
+  if(!h.hit){
+    g.fillStyle='rgba(255,60,50,'+(.15+pulse*k)+')';g.beginPath();g.ellipse(h.x,y,h.r,h.r*.9,0,0,6.29);g.fill();
+    g.strokeStyle='#ff5a4e';g.lineWidth=4;g.beginPath();g.ellipse(h.x,y,h.r*k,h.r*k*.9,0,0,6.29);g.stroke();
+    g.fillStyle='rgba(0,0,0,'+(.25*k)+')';g.beginPath();g.ellipse(h.x,y,h.r*.55*k,h.r*.45*k,0,0,6.29);g.fill();
+    if(h.big)outlined('DEV KAYA',h.x,y-h.r*.9-10,30,'#ffd166');
+    if(k>.55){const f=(k-.55)/.45,ry=y-(1-f)*700;drawRock(h.x,ry,h.r*.55)}
+  }else{const f=1-(h.t-h.warn)/.35;g.globalAlpha=f;drawRock(h.x,y-4,h.r*.55);g.globalAlpha=1}
+}
+function drawRock(x,y,r){
+  g.fillStyle='#6d6156';g.beginPath();g.moveTo(x-r,y);g.lineTo(x-r*.6,y-r*.9);g.lineTo(x+r*.3,y-r);g.lineTo(x+r,y-r*.3);g.lineTo(x+r*.8,y+r*.4);g.lineTo(x-r*.5,y+r*.5);g.closePath();g.fill();
+  g.fillStyle='#8f8272';g.beginPath();g.moveTo(x-r*.6,y-r*.9);g.lineTo(x+r*.3,y-r);g.lineTo(x+r*.1,y-r*.3);g.lineTo(x-r*.5,y-r*.2);g.closePath();g.fill();
+}
+function drawPlayer(p){
+  const x=p.x,y=sy(p.y),r=15;
+  let a=1,sink=0;if(!p.alive){a=Math.max(0,1-p.dead/.8);if(p.how==='water')sink=p.dead*30}
+  g.globalAlpha=a;
+  const sh=Math.max(.3,1-p.z/200);
+  g.fillStyle='rgba(0,0,0,.22)';g.beginPath();g.ellipse(x,y+r*.7,r*sh,r*.38*sh,0,0,6.29);g.fill();
+  const by=y-p.z+sink-(Math.abs(Math.sin(p.walk||0))*3),squash=p.alive?1:Math.max(.2,1-p.dead*1.5);
+  g.fillStyle=p.col;g.beginPath();g.ellipse(x,by,r,r*1.05*squash,0,0,6.29);g.fill();
+  g.fillStyle='rgba(255,255,255,.35)';g.beginPath();g.ellipse(x-5,by-7,5,3.5,-.5,0,6.29);g.fill();
+  g.fillStyle='rgba(0,0,0,.15)';g.beginPath();g.ellipse(x,by+r*.55,r*.85,r*.35,0,0,3.14);g.fill();
+  if(p.alive){const ey=by-2,bl=p.blink<.12?.2:1;g.fillStyle='#fff';for(const o of[-5,5]){g.beginPath();g.ellipse(x+o,ey,3.6,4.2*bl,0,0,6.29);g.fill()}g.fillStyle='#1d2a2e';for(const o of[-5,5]){g.beginPath();g.ellipse(x+o+.8,ey+.6,1.9,2.3*bl,0,0,6.29);g.fill()}}
+  else{g.strokeStyle='#1d2a2e';g.lineWidth=2;for(const o of[-5,5]){g.beginPath();g.moveTo(x+o-2,by-4);g.lineTo(x+o+2,by);g.moveTo(x+o+2,by-4);g.lineTo(x+o-2,by);g.stroke()}}
+  if(S.lastWinner&&S.lastWinner.id===p.id&&p.alive){g.fillStyle='#ffd166';g.beginPath();g.moveTo(x-9,by-r+1);g.lineTo(x-9,by-r-9);g.lineTo(x-4,by-r-4);g.lineTo(x,by-r-11);g.lineTo(x+4,by-r-4);g.lineTo(x+9,by-r-9);g.lineTo(x+9,by-r+1);g.closePath();g.fill()}
+  if(p.shield>0&&p.alive){g.strokeStyle='rgba(170,235,255,.95)';g.fillStyle='rgba(170,235,255,.18)';g.lineWidth=p.shield>1?5:3;g.beginPath();g.arc(x,by,r+9+Math.sin(S.t*6)*1.5,0,6.29);g.fill();g.stroke()}
+  g.font='700 14px "Baloo 2",system-ui,sans-serif';const tw=g.measureText(p.name).width+12;
+  g.fillStyle='rgba(7,40,50,.7)';pill(x-tw/2,by-r-34,tw,20,10);g.fill();text(p.name,x,by-r-19,14,'#fff');
+  g.globalAlpha=1;
+}
+function drawHUD(){
+  const alive=[...S.players.values()].filter(p=>p.alive).length;
+  outlined('BATAN ADA',W/2,78,58,'#ffd166');
+  if(S.phase==='lobby'){
+    const n=S.players.size;
+    outlined(n<2?'Yorum yaz, adaya düş!':'Tur başlıyor: '+Math.ceil(S.lobbyT),W/2,132,34,'#fff');
+    text(n+' oyuncu hazır'+(S.queue.size?' · '+S.queue.size+' sırada':''),W/2,168,22,'rgba(255,255,255,.9)');
+  }else if(S.phase==='play'){
+    outlined('Hayatta: '+alive,W/2,132,36,'#fff');
+    const bw=300,bx=(W-bw)/2,f=S.likes/LIKE_GOAL;g.fillStyle='rgba(7,40,50,.6)';pill(bx,184,bw,26,13);g.fill();g.fillStyle='#ffd166';pill(bx+3,187,Math.max(20,(bw-6)*f),20,10);g.fill();outlined('Dev kaya: '+S.likes+' / '+LIKE_GOAL+' beğeni',W/2,204,18,'#fff');
+    const left=Math.max(0,SHRINK-S.t);text(left>0?'Ada küçülüyor · '+Math.ceil(left)+' sn':'ANİ ÖLÜM!',W/2,168,22,left>0?'rgba(255,255,255,.9)':'#ff8f86');
+  }else if(S.phase==='end'&&S.lastWinner){
+    g.fillStyle='rgba(7,40,50,.72)';pill(90,230,540,170,28);g.fill();
+    text('TURUN KAZANANI',W/2,280,26,'#ffd166',null,800);
+    outlined(S.lastWinner.name,W/2,345,54,'#fff');
+    text('Toplam '+((wins[S.lastWinner.id]||{}).n||1)+' galibiyet',W/2,380,22,'rgba(255,255,255,.85)');
+  }
+  let y=232;g.textAlign='left';
+  for(const f of S.feed){g.globalAlpha=Math.min(1,(7-f.t)/1.5);g.font='700 19px "Baloo 2",system-ui,sans-serif';const tw=g.measureText(f.text).width+20;g.fillStyle='rgba(7,40,50,.55)';pill(18,y-22,Math.min(tw,420),30,15);g.fill();text(f.text,28,y,19,f.col,'left');y+=36}
+  g.globalAlpha=1;
+  const top=Object.entries(wins).sort((a,b)=>b[1].n-a[1].n).slice(0,5);
+  if(top.length&&S.phase!=='end'){
+    const bx=W-216,byy=1010;g.fillStyle='rgba(7,40,50,.62)';pill(bx,byy,200,40+top.length*30,18);g.fill();
+    text('Şampiyonlar',bx+100,byy+28,20,'#ffd166',null,800);
+    top.forEach(([id,w],i)=>{text((i+1)+'. '+w.name.slice(0,11),bx+14,byy+58+i*30,18,'#fff','left');text(String(w.n),bx+186,byy+58+i*30,18,'#ffd166','right',800)});
+  }
+  g.fillStyle='rgba(7,40,50,.72)';pill(20,H-118,W-40,92,24);g.fill();
+  text('Yorum yaz → katıl',W/2,H-80,26,'#fff',null,800);
+  text('Beğen → zıpla   ·   Hediye → kalkan',W/2,H-46,24,'#ffd166',null,700);
+}
+function draw(){
+  g.setTransform(scale,0,0,scale,0,0);
+  drawSea();drawIsland();
+  for(const h of S.haz)drawHazard(h);
+  for(const f of S.fx)if(f.ring){const k=f.t/f.life;g.strokeStyle='rgba(255,255,255,'+(1-k)+')';g.lineWidth=5;g.beginPath();g.ellipse(f.x,sy(f.y),f.r*(1+k*.6),f.r*.9*(1+k*.6),0,0,6.29);g.stroke()}
+  [...S.players.values()].sort((a,b)=>a.y-b.y).forEach(drawPlayer);
+  for(const f of S.fx)if(!f.ring){g.globalAlpha=1-f.t/f.life;g.fillStyle=f.col;g.beginPath();g.arc(f.x,sy(f.y),f.r,0,6.29);g.fill()}
+  g.globalAlpha=1;drawHUD();
+}
+let last=performance.now();
+function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;update(dt);if(cv.width)draw();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+
+/* ---- test mode ---- */
+const NAMES=['ayse_k','mert.34','zeynep','emre_tr','elif.nur','burak','deniz_','selin.x','kaan06','irem','cem_bey','ecem','oguz','melis','arda_g','sude','berk','yagmur','onur.k','ceren','alp','dilara','tolga','nisa','umut','esra.d','baris','gizem','efe','lara'];
+let botN=0;
+const bot=()=>{const n=NAMES[botN%NAMES.length]+(botN>=NAMES.length?botN:'');botN++;return n};
+const someone=()=>{const a=[...S.players.values()].filter(p=>p.alive);return a.length?a[Math.random()*a.length|0]:null};
+const $=id=>document.getElementById(id);
+$('b1').onclick=()=>{const n=bot();onEvent({type:'comment',id:n,name:n})};
+$('b10').onclick=()=>{for(let i=0;i<10;i++){const n=bot();onEvent({type:'comment',id:n,name:n})}};
+$('bl').onclick=()=>{for(const p of S.players.values())if(Math.random()<.5)onEvent({type:'like',id:p.id,name:p.name})};
+$('bg').onclick=()=>{const p=someone();if(p)onEvent({type:'gift',id:p.id,name:p.name,diamonds:1})};
+$('bG').onclick=()=>{const p=someone();if(p)onEvent({type:'gift',id:p.id,name:p.name,diamonds:99})};
+$('bB').onclick=bigRock;
+addEventListener('keydown',e=>{if((e.key==='b'||e.key==='B')&&!e.repeat)bigRock()});
+$('bstart').onclick=()=>{if(S.phase==='lobby'&&S.players.size>=2)S.lobbyT=0};
+$('breset').onclick=()=>{wins={};saveWins();S.lastWinner=null};
+let auto=null;
+$('bauto').onclick=e=>{const on=e.currentTarget.getAttribute('aria-pressed')!=='true';e.currentTarget.setAttribute('aria-pressed',on);
+  clearInterval(auto);if(!on)return;
+  auto=setInterval(()=>{
+    if(S.phase!=='play'&&Math.random()<.7){const n=bot();onEvent({type:'comment',id:n,name:n})}
+    if(S.phase==='play'){const p=someone();if(p&&Math.random()<.45)onEvent({type:'like',id:p.id,name:p.name});if(p&&Math.random()<.03)onEvent({type:'gift',id:p.id,name:p.name,diamonds:Math.random()<.2?99:1});if(Math.random()<.15){const n=bot();onEvent({type:'comment',id:n,name:n})}}
+  },250)};
+if(!qs.has('live')){for(let i=0;i<6;i++){const n=bot();onEvent({type:'comment',id:n,name:n})}}
+
+/* ---- live connection (only when served by the local server) ---- */
+if(qs.has('live')){
+  const st=$('status');
+  const connect=()=>{
+    let ws;try{ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws')}catch(e){st.textContent='Bağlantı kurulamadı.';return}
+    let ping=null;
+    ws.onopen=()=>{st.textContent='Sunucuya bağlandı, yayın olayları bekleniyor.';ping=setInterval(()=>{try{ws.send('ping')}catch(e){}},60000)};
+    ws.onmessage=m=>{try{const e=JSON.parse(m.data);if(e.type==='status')st.textContent=e.text;else onEvent(e)}catch(err){}};
+    ws.onclose=()=>{clearInterval(ping);st.textContent='Sunucu bağlantısı koptu, yeniden deneniyor…';setTimeout(connect,2000)};
+  };
+  connect();
+}
+}
+</script>
+</body>
+</html>
