@@ -20,14 +20,19 @@ if (!username) {
   process.exit(1);
 }
 
-// --- Oyun sayfasını sun ---
-const page = path.join(__dirname, 'public', 'index.html');
+// --- Oyun dosyalarını sun ---
+const pub = path.join(__dirname, 'public');
+const TYPES = { '.html': 'text/html; charset=utf-8', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const server = http.createServer((req, res) => {
-  if (req.url.startsWith('/ws')) { res.writeHead(426); return res.end(); }
-  if (req.url.startsWith('/health')) { res.writeHead(200); return res.end('ok'); }
-  fs.readFile(page, (err, data) => {
-    if (err) { res.writeHead(500); return res.end('index.html bulunamadı'); }
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+  const url = req.url.split('?')[0];
+  if (url.startsWith('/ws')) { res.writeHead(426); return res.end(); }
+  if (url === '/health') { res.writeHead(200); return res.end('ok'); }
+  const name = url === '/' ? 'index.html' : path.basename(decodeURIComponent(url));
+  const type = TYPES[path.extname(name)];
+  if (!type) { res.writeHead(404); return res.end(); }
+  fs.readFile(path.join(pub, name), (err, data) => {
+    if (err) { res.writeHead(404); return res.end(); }
+    res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-cache' });
     res.end(data);
   });
 });

@@ -2,7 +2,14 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Batan Ada">
+<meta name="theme-color" content="#0e6f86">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
 <title>Batan Ada</title>
 <meta name="claude:search" content="Batan Ada is a vertical survival party game for TikTok LIVE streams. Every viewer who comments drops onto a shrinking tropical island as a small named character; likes make them jump over falling rocks and gifts give them a shield bubble. Every few hundred likes the streamer hurls a giant rock onto the crowd. The last one standing wins and joins the champions board. A test panel simulates viewers, likes and gifts so the game can be tried without a live stream.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -22,7 +29,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Baloo 2",syst
 </head>
 <body>
 <style>
-.wrap{max-width:1100px;margin:0 auto;padding:clamp(16px,3vw,32px) max(4vw,14px);display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(18px,3vw,36px);align-items:start}
+.wrap{max-width:1100px;margin:0 auto;padding:max(clamp(16px,3vw,32px),env(safe-area-inset-top)) max(4vw,14px,env(safe-area-inset-right)) max(clamp(16px,3vw,32px),env(safe-area-inset-bottom)) max(4vw,14px,env(safe-area-inset-left));display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(18px,3vw,36px);align-items:start}
 h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 6px;font-weight:800}
 .stage{position:relative;height:min(84vh,980px);aspect-ratio:9/16;border-radius:26px;overflow:hidden;background:var(--sea);box-shadow:0 0 0 8px var(--sand),0 0 0 11px #c99d55,0 24px 50px rgb(0 0 0/.28)}
 .stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
@@ -41,10 +48,10 @@ button[aria-pressed=true]{background:#2a9d4b;box-shadow:0 3px 0 #1b6b32}
 .rules{margin:0;padding-left:20px}.rules li{margin:2px 0}
 #status{font-weight:700}
 @media(max-width:820px){.wrap{grid-template-columns:minmax(0,1fr)}.stage{height:auto;width:100%;max-width:440px;margin:0 auto}}
-body.overlay{background:transparent}
+body.overlay{background:#0e6f86;overflow:hidden;height:100dvh}
 body.overlay .wrap{display:block;padding:0;max-width:none}
 body.overlay .deck,body.overlay .intro{display:none}
-body.overlay .stage{height:100vh;margin:0 auto;border-radius:0;box-shadow:none}
+body.overlay .stage{width:100vw;height:100vh;height:100dvh;aspect-ratio:auto;margin:0;border-radius:0;box-shadow:none}
 </style>
 <div class="wrap">
   <div class="stage"><canvas id="cv" aria-label="Batan Ada oyun alanı"></canvas></div>
@@ -87,12 +94,14 @@ body.overlay .stage{height:100vh;margin:0 auto;border-radius:0;box-shadow:none}
 </div>
 <script>
 {
-const W=720,H=1280,CX=360,CY=720,RMAX=330,RMIN=38,SHRINK=80,LOBBY=15,ENDT=7,MAXP=300,LIKE_GOAL=300;
+const W=720,CX=360,RMAX=330,RMIN=38,SHRINK=80,LOBBY=15,ENDT=7,MAXP=300,LIKE_GOAL=300;
 const cv=document.getElementById('cv'),g=cv.getContext('2d');
+let H=1280,CY=720,T=0,TALL=false;
 const qs=new URLSearchParams(location.search);
 if(qs.has('overlay'))document.body.classList.add('overlay');
 let scale=1;
-const fit=()=>{const r=cv.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d);scale=cv.width/W};
+const fit=()=>{const r=cv.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d);scale=cv.width/W;
+  if(document.body.classList.contains('overlay')&&r.width>0){H=Math.max(1280,Math.round(W*r.height/r.width));TALL=true;T=Math.round(H*.155)-78;CY=Math.round(H*.5)}};
 const ro=new ResizeObserver(fit);ro.observe(cv);
 
 const HUES=['#ff5a4e','#ffb627','#7c5cff','#2ec4b6','#ff7eb6','#3a86ff','#8ac926','#ff9f1c','#e63946','#06d6a0','#f15bb5','#00bbf9'];
@@ -280,33 +289,34 @@ function drawPlayer(p){
 }
 function drawHUD(){
   const alive=[...S.players.values()].filter(p=>p.alive).length;
-  outlined('BATAN ADA',W/2,78,58,'#ffd166');
+  outlined('BATAN ADA',W/2,78+T,58,'#ffd166');
   if(S.phase==='lobby'){
     const n=S.players.size;
-    outlined(n<2?'Yorum yaz, adaya düş!':'Tur başlıyor: '+Math.ceil(S.lobbyT),W/2,132,34,'#fff');
-    text(n+' oyuncu hazır'+(S.queue.size?' · '+S.queue.size+' sırada':''),W/2,168,22,'rgba(255,255,255,.9)');
+    outlined(n<2?'Yorum yaz, adaya düş!':'Tur başlıyor: '+Math.ceil(S.lobbyT),W/2,132+T,34,'#fff');
+    text(n+' oyuncu hazır'+(S.queue.size?' · '+S.queue.size+' sırada':''),W/2,168+T,22,'rgba(255,255,255,.9)');
   }else if(S.phase==='play'){
-    outlined('Hayatta: '+alive,W/2,132,36,'#fff');
-    const bw=300,bx=(W-bw)/2,f=S.likes/LIKE_GOAL;g.fillStyle='rgba(7,40,50,.6)';pill(bx,184,bw,26,13);g.fill();g.fillStyle='#ffd166';pill(bx+3,187,Math.max(20,(bw-6)*f),20,10);g.fill();outlined('Dev kaya: '+S.likes+' / '+LIKE_GOAL+' beğeni',W/2,204,18,'#fff');
-    const left=Math.max(0,SHRINK-S.t);text(left>0?'Ada küçülüyor · '+Math.ceil(left)+' sn':'ANİ ÖLÜM!',W/2,168,22,left>0?'rgba(255,255,255,.9)':'#ff8f86');
+    outlined('Hayatta: '+alive,W/2,132+T,36,'#fff');
+    const bw=300,bx=(W-bw)/2,f=S.likes/LIKE_GOAL;g.fillStyle='rgba(7,40,50,.6)';pill(bx,184+T,bw,26,13);g.fill();g.fillStyle='#ffd166';pill(bx+3,187+T,Math.max(20,(bw-6)*f),20,10);g.fill();outlined('Dev kaya: '+S.likes+' / '+LIKE_GOAL+' beğeni',W/2,204+T,18,'#fff');
+    const left=Math.max(0,SHRINK-S.t);text(left>0?'Ada küçülüyor · '+Math.ceil(left)+' sn':'ANİ ÖLÜM!',W/2,168+T,22,left>0?'rgba(255,255,255,.9)':'#ff8f86');
   }else if(S.phase==='end'&&S.lastWinner){
-    g.fillStyle='rgba(7,40,50,.72)';pill(90,230,540,170,28);g.fill();
-    text('TURUN KAZANANI',W/2,280,26,'#ffd166',null,800);
-    outlined(S.lastWinner.name,W/2,345,54,'#fff');
-    text('Toplam '+((wins[S.lastWinner.id]||{}).n||1)+' galibiyet',W/2,380,22,'rgba(255,255,255,.85)');
+    g.fillStyle='rgba(7,40,50,.72)';pill(90,230+T+(TALL?60:0),540,170,28);g.fill();
+    text('TURUN KAZANANI',W/2,280+T+(TALL?60:0),26,'#ffd166',null,800);
+    outlined(S.lastWinner.name,W/2,345+T+(TALL?60:0),54,'#fff');
+    text('Toplam '+((wins[S.lastWinner.id]||{}).n||1)+' galibiyet',W/2,380+T+(TALL?60:0),22,'rgba(255,255,255,.85)');
   }
-  let y=232;g.textAlign='left';
-  for(const f of S.feed){g.globalAlpha=Math.min(1,(7-f.t)/1.5);g.font='700 19px "Baloo 2",system-ui,sans-serif';const tw=g.measureText(f.text).width+20;g.fillStyle='rgba(7,40,50,.55)';pill(18,y-22,Math.min(tw,420),30,15);g.fill();text(f.text,28,y,19,f.col,'left');y+=36}
+  let y=TALL?290+T:232,nf=0;g.textAlign='left';
+  for(const f of S.feed){if(TALL&&++nf>4)break;g.globalAlpha=Math.min(1,(7-f.t)/1.5);g.font='700 19px "Baloo 2",system-ui,sans-serif';const tw=g.measureText(f.text).width+20;g.fillStyle='rgba(7,40,50,.55)';pill(18,y-22,Math.min(tw,420),30,15);g.fill();text(f.text,28,y,19,f.col,'left');y+=36}
   g.globalAlpha=1;
   const top=Object.entries(wins).sort((a,b)=>b[1].n-a[1].n).slice(0,5);
   if(top.length&&S.phase!=='end'){
-    const bx=W-216,byy=1010;g.fillStyle='rgba(7,40,50,.62)';pill(bx,byy,200,40+top.length*30,18);g.fill();
+    const bx=W-216,byy=TALL?Math.round(CY+.9*(RMAX+8)+24):1010;g.fillStyle='rgba(7,40,50,.62)';pill(bx,byy,200,40+top.length*30,18);g.fill();
     text('Şampiyonlar',bx+100,byy+28,20,'#ffd166',null,800);
     top.forEach(([id,w],i)=>{text((i+1)+'. '+w.name.slice(0,11),bx+14,byy+58+i*30,18,'#fff','left');text(String(w.n),bx+186,byy+58+i*30,18,'#ffd166','right',800)});
   }
-  g.fillStyle='rgba(7,40,50,.72)';pill(20,H-118,W-40,92,24);g.fill();
+  if(TALL){g.fillStyle='rgba(7,40,50,.72)';pill(40,222+T,W-80,40,20);g.fill();text('Yorum → katıl  ·  Beğeni → zıpla  ·  Hediye → kalkan',W/2,249+T,21,'#ffd166',null,800)}
+  else{g.fillStyle='rgba(7,40,50,.72)';pill(20,H-118,W-40,92,24);g.fill();
   text('Yorum yaz → katıl',W/2,H-80,26,'#fff',null,800);
-  text('Beğen → zıpla   ·   Hediye → kalkan',W/2,H-46,24,'#ffd166',null,700);
+  text('Beğen → zıpla   ·   Hediye → kalkan',W/2,H-46,24,'#ffd166',null,700)}
 }
 function draw(){
   g.setTransform(scale,0,0,scale,0,0);
@@ -347,6 +357,8 @@ if(!qs.has('live')){for(let i=0;i<6;i++){const n=bot();onEvent({type:'comment',i
 
 /* ---- live connection (only when served by the local server) ---- */
 if(qs.has('live')){
+  let lock=null;const wake=async()=>{try{if(!lock&&navigator.wakeLock)lock=await navigator.wakeLock.request('screen');lock&&lock.addEventListener('release',()=>{lock=null})}catch(e){}};
+  wake();addEventListener('pointerdown',wake);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')wake()});
   const st=$('status');
   const connect=()=>{
     let ws;try{ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws')}catch(e){st.textContent='Bağlantı kurulamadı.';return}

@@ -1,0 +1,11 @@
+{
+  "name": "Batan Ada",
+  "short_name": "Batan Ada",
+  "start_url": "/?live&overlay",
+  "scope": "/",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#0e6f86",
+  "theme_color": "#0e6f86",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }]
+}

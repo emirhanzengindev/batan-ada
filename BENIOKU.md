@@ -70,6 +70,12 @@ Bu yöntemde program internette çalışır. Oyun sabit bir adresten açılır, 
    - (gerekirse) `SIGN_API_KEY` → Euler Stream anahtarı
 5. **Deploy Web Service** de. Birkaç dakika sonra üstte `https://batan-ada-xxxx.onrender.com` gibi bir adres çıkar.
 
+### Tam ekran için (bir kerelik)
+Tarayıcının adres çubuğu yayında görünmesin diye oyunu ana ekrana uygulama gibi ekle:
+- **iPhone (Safari):** `https://batan-ada-xxxx.onrender.com/?live&overlay` adresini aç → alttaki **Paylaş** düğmesi → **Ana Ekrana Ekle**.
+- **Android (Chrome):** aynı adresi aç → sağ üstteki **⋮** menüsü → **Ana ekrana ekle**.
+Bundan sonra oyunu her zaman ana ekrandaki **Batan Ada** simgesinden aç. Adres çubuğu olmadan tam ekran açılır ve yayın sırasında ekranın kapanmasını da engeller.
+
 ### C) Her yayında
 1. Yayından **1-2 dakika önce** telefonda `https://batan-ada-xxxx.onrender.com/?live&overlay` adresini aç. Ücretsiz sunucu boştayken uyur; ilk açılışta yaklaşık bir dakika "yükleniyor" sayfası görebilirsin, bu normal.
 2. TikTok'ta **+ → LIVE → Mobil Oyun → Yayına başla**, sonra tarayıcıdaki oyuna geç. Program yayını 15 saniye içinde bulup bağlanır.
