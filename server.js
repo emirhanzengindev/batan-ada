@@ -52,7 +52,7 @@ const who = (d) => ({
 });
 
 // --- TikTok LIVE bağlantısı ---
-const options = {};
+const options = { processInitialData: false }; // yayın öncesi eski yorumlar oyuna karışmasın
 if (process.env.SIGN_API_KEY) options.signApiKey = process.env.SIGN_API_KEY; // Euler Stream anahtarı (gerekirse)
 const conn = new TikTokLiveConnection(username, options);
 
@@ -66,9 +66,9 @@ conn.on(WebcastEvent.GIFT, (d) => {
   const count = Number(d.repeatCount || 1);
   send({ type: 'gift', ...who(d), diamonds: per * count, gift: d.giftDetails?.giftName });
 });
-conn.on(WebcastEvent.STREAM_END, () => status('Yayın sona erdi.'));
+conn.on(WebcastEvent.STREAM_END, () => { if (connected) status('Yayın sona erdi.'); });
 conn.on(ControlEvent.DISCONNECTED, () => { if (connected) { connected = false; status('TikTok bağlantısı koptu, 10 sn sonra yeniden denenecek.'); retry(10000); } });
-conn.on(ControlEvent.ERROR, (e) => console.error('[hata]', e?.message || e));
+conn.on(ControlEvent.ERROR, (e) => console.error('[hata]', e?.info || e?.exception?.message || e?.message || e));
 
 let connected = false, timer = null;
 function retry(ms) { clearTimeout(timer); timer = setTimeout(connect, ms); }
@@ -79,8 +79,18 @@ async function connect() {
     status(`@${username} yayınına bağlandı (oda ${state.roomId}).`);
   } catch (e) {
     const msg = String(e?.message || e).replace(/\.+$/, '');
-    status(`Bağlanamadı: ${msg}. Yayın açık mı? 15 sn sonra tekrar denenecek.`);
-    retry(15000);
+    if (/secret key|sign|401|403|429/i.test(msg)) {
+      status(process.env.SIGN_API_KEY
+        ? `TikTok bağlantı imzasını reddetti (${msg}). SIGN_API_KEY doğru mu? 30 sn sonra tekrar.`
+        : 'TikTok bağlantı imzasını reddetti. Euler Stream API anahtarını SIGN_API_KEY olarak ekle. 30 sn sonra tekrar.');
+      return retry(30000);
+    }
+    if (/offline|not live|room id/i.test(msg)) {
+      status(`@${username} şu an yayında değil gibi. Yayın açılınca kendiliğinden bağlanacak (20 sn'de bir kontrol).`);
+      return retry(20000);
+    }
+    status(`Bağlanamadı: ${msg}. 20 sn sonra tekrar denenecek.`);
+    retry(20000);
   }
 }
 
