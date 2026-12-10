@@ -51,7 +51,7 @@ button[aria-pressed=true]{background:#2a9d4b;box-shadow:0 3px 0 #1b6b32}
 body.overlay{background:#0e6f86;overflow:hidden;height:100dvh}
 body.overlay .wrap{display:block;padding:0;max-width:none}
 body.overlay .deck,body.overlay .intro{display:none}
-body.overlay .stage{width:100vw;height:100vh;height:100dvh;aspect-ratio:auto;margin:0;border-radius:0;box-shadow:none}
+body.overlay .stage{width:100vw;max-width:none;height:100vh;height:100dvh;aspect-ratio:auto;margin:0;border-radius:0;box-shadow:none}
 </style>
 <div class="wrap">
   <div class="stage"><canvas id="cv" aria-label="Batan Ada oyun alanı"></canvas></div>
@@ -114,6 +114,7 @@ const saveWins=()=>{try{localStorage.setItem('batanAda.wins',JSON.stringify(wins
 
 const S={phase:'lobby',t:0,lobbyT:LOBBY,R:RMAX,players:new Map(),queue:new Map(),haz:[],fx:[],feed:[],lastWinner:null,spawnT:1.5,endT:0,wave:0,likes:0,host:'Yayıncı'};
 
+let rec=null; // tur klibi kaydedici (sadece canlı modda)
 function feed(text,col){S.feed.unshift({text,col:col||'#fff',t:0});S.feed.length=Math.min(S.feed.length,5)}
 
 function mkPlayer(id,name){
@@ -148,12 +149,12 @@ window.batanAda={event:onEvent};
 function jump(p){if(p.z<=0.5&&!p.drop){p.vz=300;p.z=0.6}}
 
 function startRound(){
-  S.phase='play';S.t=0;S.haz=[];S.likes=0;S.spawnT=1.2;S.wave=0;
+  S.phase='play';S.t=0;S.haz=[];S.likes=0;rec&&rec.roundStart();S.spawnT=1.2;S.wave=0;
   for(const p of S.players.values())p.retarget=0;
   feed('Tur başladı! Kayalara dikkat','#ff8f86');
 }
 function endRound(winner){
-  S.phase='end';S.endT=ENDT;
+  S.phase='end';S.endT=ENDT;rec&&rec.roundEnd(winner);
   if(winner){wins[winner.id]={name:winner.name,n:((wins[winner.id]||{}).n||0)+1,col:winner.col};saveWins();S.lastWinner=winner;feed(winner.name+' turu kazandı!','#ffd166');for(let i=0;i<5;i++)setTimeout(()=>burst(rnd(120,600),rnd(260,700),HUES[i*2%12],30),i*250)}
 }
 function toLobby(){
@@ -354,6 +355,26 @@ $('bauto').onclick=e=>{const on=e.currentTarget.getAttribute('aria-pressed')!=='
     if(S.phase==='play'){const p=someone();if(p&&Math.random()<.45)onEvent({type:'like',id:p.id,name:p.name});if(p&&Math.random()<.03)onEvent({type:'gift',id:p.id,name:p.name,diamonds:Math.random()<.2?99:1});if(Math.random()<.15){const n=bot();onEvent({type:'comment',id:n,name:n})}}
   },250)};
 if(!qs.has('live')){for(let i=0;i<6;i++){const n=bot();onEvent({type:'comment',id:n,name:n})}}
+
+/* ---- round clips: keep the last 15-30 s of each round + the winner banner, send to the server ---- */
+if(qs.has('live')&&window.MediaRecorder&&cv.captureStream){
+  const M=['video/mp4;codecs=avc1.640028','video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(m=>{try{return MediaRecorder.isTypeSupported(m)}catch(e){return false}});
+  if(M){
+    let stream=null,on=false,list=[];
+    const start=()=>{const r={c:[],t0:performance.now()};try{stream=stream||cv.captureStream(30);r.mr=new MediaRecorder(stream,{mimeType:M,videoBitsPerSecond:6e6});r.mr.ondataavailable=e=>{if(e.data&&e.data.size)r.c.push(e.data)};r.mr.start(1000);list.push(r)}catch(e){console.log('kayıt başlatılamadı',e)}};
+    const drop=r=>{try{r.mr.ondataavailable=null;if(r.mr.state!=='inactive')r.mr.stop()}catch(e){}list=list.filter(x=>x!==r)};
+    setInterval(()=>{if(!on)return;const now=performance.now();for(const r of[...list])if(now-r.t0>30000)drop(r);const nw=list[list.length-1];if(!nw||now-nw.t0>=15000)start()},250);
+    rec={
+      roundStart(){[...list].forEach(drop);on=true;start()},
+      roundEnd(w){if(!on)return;on=false;
+        setTimeout(()=>{const now=performance.now(),c=[...list].sort((a,b)=>a.t0-b.t0);const best=c.find(r=>now-r.t0<=31500)||c[c.length-1];
+          for(const r of c)if(r!==best)drop(r);list=[];if(!best)return;
+          best.mr.onstop=()=>{const blob=new Blob(best.c,{type:M.split(';')[0]});const ext=M.includes('mp4')?'mp4':'webm';
+            fetch('/clip?ext='+ext+'&w='+encodeURIComponent(w?w.name:'kazanan'),{method:'POST',body:blob}).then(x=>console.log('klip gönderildi',x.status)).catch(e=>console.log('klip gönderilemedi',e))};
+          best.mr.stop()},4500)}
+    };
+  }
+}
 
 /* ---- live connection (only when served by the local server) ---- */
 if(qs.has('live')){

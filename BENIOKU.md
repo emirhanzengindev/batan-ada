@@ -87,6 +87,16 @@ Kullanıcı adını değiştirmek için: Render → servis → **Environment** �
 
 **Bilinmesi gerekenler:** TikTok, bulut sunuculardan gelen bağlantıları bazen engelleyebiliyor. Logs'ta sürekli "Room ID" ya da "sign" hatası görürsen Euler Stream anahtarını `SIGN_API_KEY` olarak ekle. Yine olmazsa bilgisayarlı yönteme dön.
 
+## Tur klipleri
+
+Canlı modda (`?live`) oyun her turun son 15-30 saniyesini ve kazanan ekranını otomatik olarak kaydeder. Klipler sunucuya gönderilir ve MP4'e çevrilir.
+
+- Klipleri görmek ve indirmek için herhangi bir tarayıcıda şu adresi aç: `https://batan-ada.onrender.com/klipler` (bilgisayarda çalıştırıyorsan `http://localhost:3000/klipler`).
+- Her klibin altında **İndir** düğmesi var. İndirdiğin klibi TikTok'a normal video gibi yükle.
+- **Render'da:** ücretsiz sunucu uyuyunca ya da yeniden başlayınca klipler silinir. Yayın bitince beğendiklerini hemen indir.
+- **Bilgisayarda (BASLAT.bat):** klipler proje klasöründeki `klipler` klasöründe kalıcı olarak durur.
+- En fazla 40 klip tutulur, eskiler kendiliğinden silinir (`CLIP_KEEP` ortam değişkeniyle değiştirilebilir).
+
 ## Bağlantı sorunları
 
 - **"Bağlanamadı… Yayın açık mı?"** Yayın gerçekten açık mı ve kullanıcı adı doğru mu kontrol et. Kullanıcı adı yanlışsa klasördeki `kullanici.txt` dosyasını sil ve programı yeniden başlat.

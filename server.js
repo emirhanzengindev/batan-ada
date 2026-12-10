@@ -10,6 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { TikTokLiveConnection, WebcastEvent, ControlEvent } from 'tiktok-live-connector';
+import { createClips } from './clips.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const username = (process.argv[2] || process.env.TIKTOK_USERNAME || '').trim().replace(/^@/, '');
@@ -23,8 +24,13 @@ if (!username) {
 // --- Oyun dosyalarını sun ---
 const pub = path.join(__dirname, 'public');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+const clips = createClips(process.env.CLIP_DIR || path.join(__dirname, 'klipler'));
 const server = http.createServer((req, res) => {
-  const url = req.url.split('?')[0];
+  const [url, qs = ''] = req.url.split('?');
+  const query = new URLSearchParams(qs);
+  if (url === '/clip' && req.method === 'POST') return clips.upload(req, res, query);
+  if (url === '/klipler' || url === '/klipler/') return clips.page(res);
+  if (url.startsWith('/klipler/')) return clips.file(req, res, decodeURIComponent(url.slice(9)), query);
   if (url.startsWith('/ws')) { res.writeHead(426); return res.end(); }
   if (url === '/health') { res.writeHead(200); return res.end('ok'); }
   const name = url === '/' ? 'index.html' : path.basename(decodeURIComponent(url));
@@ -102,6 +108,7 @@ async function connect() {
 server.listen(port, () => {
   console.log(`Oyun: http://localhost:${port}/?live`);
   console.log(`LIVE Studio tarayıcı kaynağı: http://localhost:${port}/?live&overlay  (1080x1920)`);
+  console.log(`Tur klipleri: http://localhost:${port}/klipler`);
   const ips = Object.values(os.networkInterfaces()).flat().filter((n) => n && n.family === 'IPv4' && !n.internal).map((n) => n.address);
   for (const ip of ips) console.log(`Telefondan (aynı Wi-Fi'da): http://${ip}:${port}/?live&overlay`);
   connect();
