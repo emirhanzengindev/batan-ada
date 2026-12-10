@@ -51,7 +51,7 @@ button[aria-pressed=true]{background:#2a9d4b;box-shadow:0 3px 0 #1b6b32}
 body.overlay{background:#0e6f86;overflow:hidden;height:100dvh}
 body.overlay .wrap{display:block;padding:0;max-width:none}
 body.overlay .deck,body.overlay .intro{display:none}
-body.overlay .stage{width:100vw;max-width:none;height:100vh;height:100dvh;aspect-ratio:auto;margin:0;border-radius:0;box-shadow:none}
+body.overlay .stage{width:100vw;width:min(100vw,calc(100dvh * 9 / 16));max-width:none;height:100vh;height:100dvh;aspect-ratio:auto;margin:0 auto;border-radius:0;box-shadow:none}
 </style>
 <div class="wrap">
   <div class="stage"><canvas id="cv" aria-label="Batan Ada oyun alanı"></canvas></div>
